@@ -1,0 +1,23 @@
+# Environnements virtuels (à recréer avec requirements.txt)
+.venv/
+venv/
+env/
+
+# Fichiers générés par Python et les outils
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Rapports produits à chaque exécution de main.py
+reports/
+
+# Gros fichiers de logs générés pour les essais de charge
+*.big.log
+
+# Éditeurs / système
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
