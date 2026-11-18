@@ -76,3 +76,98 @@ def read_log_sources(paths: Iterable[str | Path]) -> Iterator[str]:
         except LogSourceError as exc:
             logger.warning("Source ignorée - %s", exc)
             continue
+
+
+# ----------------------------------------------------------------------
+# Parsing d'une ligne
+# ----------------------------------------------------------------------
+def parse_connection(field: str) -> Connection:
+    """Transforme ``"192.168.1.17:52344/TCP"`` en tuple immuable.
+
+    >>> parse_connection("192.168.1.17:52344/TCP")
+    ('192.168.1.17', 52344, 'TCP')
+    """
+    address, _, protocol = field.partition("/")
+    ip, _, port = address.rpartition(":")
+    ip, port, protocol = ip.strip(" []"), port.strip(), protocol.strip()
+    if not ip or not port.isdigit() or not protocol:
+        raise LogParseError(f"connexion invalide : {field!r}")
+    return (ip, int(port), protocol)
+
+
+def parse_payload(raw: str) -> Payload:
+    """Décode le payload : objet JSON, tuple de connexion ou texte brut.
+
+    On utilise ``json.loads`` (et surtout pas ``eval``) : le contenu
+    d'un log n'est pas une donnée de confiance.
+    """
+    text = raw.strip()
+    if not text.startswith(("{", "[")):
+        return text
+
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        # JSON tronqué ou corrompu : on garde l'information en brut.
+        return text
+
+    match data:
+        case dict():
+            return data
+        case [str() as ip, int() as port, str() as protocol]:
+            return (ip, port, protocol)
+        case _:
+            return text
+
+
+def parse_line(line: str) -> LogRecord:
+    """Parse une ligne de log et la structure sous forme de dictionnaire.
+
+    Raises:
+        LogParseError: si la ligne ne respecte pas le format attendu.
+    """
+    if len(line) > MAX_LINE_LENGTH:
+        raise LogParseError(f"ligne trop longue ({len(line)} caractères)")
+
+    # maxsplit : le payload peut lui-même contenir le séparateur.
+    fields = [
+        field.strip()
+        for field in line.split(FIELD_SEPARATOR, FIELD_COUNT - 1)
+    ]
+    if len(fields) != FIELD_COUNT:
+        raise LogParseError(
+            f"{len(fields)} champ(s) trouvé(s), {FIELD_COUNT} attendus"
+        )
+    raw_timestamp, level, raw_connection, user, raw_payload = fields
+
+    try:
+        timestamp = datetime.fromisoformat(raw_timestamp)
+    except ValueError as exc:
+        raise LogParseError(
+            f"horodatage invalide : {raw_timestamp!r}"
+        ) from exc
+
+    connection = parse_connection(raw_connection)
+    return {
+        "timestamp": timestamp,
+        "level": level,
+        "ip": connection[0],
+        "connection": connection,
+        "user": user,
+        "payload": parse_payload(raw_payload),
+        "category": CATEGORY_UNKNOWN,
+    }
+
+
+def safe_parse(line: str) -> LogRecord | None:
+    """Variante tolérante de ``parse_line``.
+
+    Renvoie ``None`` pour une ligne illisible au lieu de lever une
+    exception : le pipeline élimine ensuite ces ``None`` avec
+    ``filter(None, ...)`` sans jamais s'interrompre.
+    """
+    try:
+        return parse_line(line)
+    except LogParseError as exc:
+        logger.debug("Ligne rejetée (%s) : %.60s", exc, line)
+        return None
