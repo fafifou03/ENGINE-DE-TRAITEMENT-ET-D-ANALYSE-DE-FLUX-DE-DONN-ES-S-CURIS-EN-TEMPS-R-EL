@@ -123,3 +123,130 @@ def format_record(record: LogRecord) -> str:
         f"{ip:>15}:{port:<5} {protocol:<4} "
         f"-> {record['category']}"
     )
+
+
+# ----------------------------------------------------------------------
+# Routage par format (Structural Pattern Matching)
+# ----------------------------------------------------------------------
+def route_log(entry: object) -> str:
+    """Route une entrée de log selon son format et renvoie sa catégorie.
+
+    Trois formats sont reconnus, sans cascade de ``if / elif / else`` :
+
+    * une **chaîne brute** : ``"Connection established"`` ;
+    * un **dictionnaire** : ``{"level": "ERROR", "code": 500}`` ;
+    * un **tuple de connexion** : ``("10.0.0.8", 22, "TCP")``.
+
+    Un enregistrement complet est lui-même un dictionnaire dont le
+    payload a l'un de ces trois formats : la fonction se rappelle alors
+    sur le payload, ce qui évite de dupliquer les cas.
+    """
+    match entry:
+        # -- Format 1 : chaîne brute ------------------------------------
+        case str() as text if not text.strip():
+            return CATEGORY_EMPTY
+        case str():
+            return CATEGORY_MESSAGE
+
+        # -- Format 2 : tuple de connexion (IP, port, protocole) --------
+        case (str(), int() as port, str()) if port in SENSITIVE_PORTS:
+            return CATEGORY_SENSITIVE_CONNECTION
+        case (str(), int(), str()):
+            return CATEGORY_CONNECTION
+
+        # -- Enregistrement complet : on route d'après son payload ------
+        case {"level": level, "payload": dict() as payload}:
+            # Le payload JSON est "aplati" à côté du niveau pour être
+            # routé comme un dictionnaire d'événement classique.
+            return route_log({**payload, "level": level})
+        case {"level": "ERROR" | "CRITICAL", "payload": str()}:
+            # Message texte d'un niveau grave : panne système.
+            return CATEGORY_SYSTEM_ERROR
+        case {"payload": str() | tuple() as payload}:
+            return route_log(payload)
+
+        # -- Format 3 : dictionnaire d'événement ------------------------
+        case {"event": "login_failed"}:
+            return CATEGORY_AUTH_FAILURE
+        case {"event": "login_success"}:
+            return CATEGORY_AUTH_SUCCESS
+        case {"level": "ERROR" | "CRITICAL", "code": int() as code}:
+            if code >= 500:
+                return CATEGORY_SERVER_ERROR
+            return CATEGORY_CLIENT_ERROR
+        case {"code": int()}:
+            return CATEGORY_REQUEST
+        case {"level": "ERROR" | "CRITICAL"}:
+            return CATEGORY_SYSTEM_ERROR
+        case {"level": str()}:
+            return CATEGORY_EVENT
+
+        # -- Tout le reste ----------------------------------------------
+        case _:
+            return CATEGORY_UNKNOWN
+
+
+def categorize(record: LogRecord) -> LogRecord:
+    """Renvoie une copie de l'enregistrement avec sa catégorie."""
+    routed = record.copy()
+    routed["category"] = route_log(record)
+    return routed
+
+
+# ----------------------------------------------------------------------
+# Assemblage du pipeline
+# ----------------------------------------------------------------------
+def build_pipeline(
+    lines: Iterable[str],
+    counters: defaultdict[str, int] | None = None,
+    extra_filters: Iterable[RecordPredicate] = (),
+) -> Iterator[LogRecord]:
+    """Assemble la chaîne de transformations (sans rien exécuter).
+
+    Args:
+        lines: flux de lignes brutes (fichier, plusieurs fichiers ou
+            flux simulé) ; n'importe quel itérable convient.
+        counters: compteurs de passage mis à jour pendant le traitement.
+        extra_filters: prédicats supplémentaires fournis par l'appelant
+            (des fonctions passées en argument).
+
+    Returns:
+        Un itérateur paresseux d'enregistrements normalisés et routés.
+    """
+    if counters is None:
+        counters = defaultdict(int)
+
+    # 1. Nettoyage du texte : espaces, lignes vides, commentaires.
+    raw_lines = count_stage(lines, counters, "lignes_lues")
+    stripped = map(str.strip, raw_lines)
+    non_empty = filter(None, stripped)
+    useful: Iterator[str] = filter(
+        lambda line: not line.startswith(COMMENT_PREFIX), non_empty
+    )
+    useful = count_stage(useful, counters, "lignes_utiles")
+
+    # 2. Parsing : safe_parse renvoie None pour une ligne illisible,
+    #    et filter(None, ...) retire ces None du flux.
+    parsed: Iterator[LogRecord] = filter(None, map(safe_parse, useful))
+    parsed = count_stage(parsed, counters, "lignes_parsees")
+
+    # 3. Normalisation de chaque enregistrement.
+    normalized = map(normalize_record, parsed)
+
+    # 4. Validation : on exclut les requêtes invalides.
+    valid: Iterator[LogRecord] = filter(
+        lambda record: record["level"] in SEVERITY_RANK, normalized
+    )
+    valid = filter(lambda record: is_valid_ip(record["ip"]), valid)
+    valid = filter(
+        lambda record: 0 < record["connection"][1] <= MAX_PORT, valid
+    )
+    valid = count_stage(valid, counters, "enregistrements_valides")
+
+    # 5. Filtres optionnels de l'appelant (ex. adresses à ignorer).
+    for predicate in extra_filters:
+        valid = filter(predicate, valid)
+    retained = count_stage(valid, counters, "enregistrements_retenus")
+
+    # 6. Routage : chaque enregistrement reçoit sa catégorie.
+    return map(categorize, retained)
