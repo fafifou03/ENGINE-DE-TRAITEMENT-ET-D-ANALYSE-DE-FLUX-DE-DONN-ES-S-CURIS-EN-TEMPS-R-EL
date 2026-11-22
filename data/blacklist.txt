@@ -1,0 +1,9 @@
+# Liste noire d'adresses IP : une adresse par ligne.
+# Les lignes vides et les commentaires (#) sont ignorés.
+# Adresses issues des plages de documentation (RFC 5737).
+
+203.0.113.45
+203.0.113.99
+192.0.2.66
+192.0.2.150
+198.51.100.200

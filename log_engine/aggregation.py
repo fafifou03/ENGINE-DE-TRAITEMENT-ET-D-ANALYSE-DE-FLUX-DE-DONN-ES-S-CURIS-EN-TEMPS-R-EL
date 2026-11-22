@@ -134,3 +134,54 @@ def aggregate(records: Iterable[LogRecord]) -> Aggregates:
             stats.outbound_targets[ip].add(payload)
 
     return stats
+
+
+# ----------------------------------------------------------------------
+# Ensembles et unicités (set / frozenset)
+# ----------------------------------------------------------------------
+def load_blacklist(path: str | Path | None = None) -> frozenset[str]:
+    """Charge la liste noire d'IP sous forme de ``frozenset`` immuable.
+
+    Le fichier contient une adresse par ligne ; les lignes vides, les
+    commentaires et les adresses mal formées sont ignorés. Sans fichier
+    exploitable, on retombe sur la liste par défaut.
+    """
+    if path is None:
+        return DEFAULT_BLACKLIST
+
+    try:
+        lines = map(str.strip, read_log_file(path))
+        entries = filter(
+            lambda line: line and not line.startswith(COMMENT_PREFIX),
+            lines,
+        )
+        return frozenset(filter(is_valid_ip, entries))
+    except LogSourceError as exc:
+        logger.warning("Liste noire par défaut utilisée - %s", exc)
+        return DEFAULT_BLACKLIST
+
+
+def compare_with_blacklist(
+    active_ips: set[str],
+    error_ips: set[str],
+    blacklist: frozenset[str],
+) -> dict[str, frozenset[str]]:
+    """Croise les IP observées avec la liste noire.
+
+    Les quatre opérations ensemblistes sont utilisées :
+
+    * ``|`` union : tout ce qu'il faut surveiller ;
+    * ``&`` intersection : IP blacklistées réellement actives ;
+    * ``-`` différence : IP blacklistées jamais vues, et IP en erreur
+      absentes de la liste noire (candidates à l'ajout) ;
+    * ``^`` différence symétrique : IP qui sont en erreur *ou*
+      blacklistées, mais pas les deux, c'est-à-dire les cas où la liste
+      noire et l'observation ne sont pas d'accord.
+    """
+    return {
+        "surveillance": frozenset(active_ips | blacklist),
+        "blacklistees_actives": frozenset(active_ips & blacklist),
+        "blacklistees_inactives": blacklist - active_ips,
+        "erreurs_hors_blacklist": frozenset(error_ips - blacklist),
+        "divergences": frozenset(error_ips ^ blacklist),
+    }
