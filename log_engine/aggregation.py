@@ -185,3 +185,96 @@ def compare_with_blacklist(
         "erreurs_hors_blacklist": frozenset(error_ips - blacklist),
         "divergences": frozenset(error_ips ^ blacklist),
     }
+
+
+# ----------------------------------------------------------------------
+# Détection d'attaques par force brute (while / for / break / else)
+# ----------------------------------------------------------------------
+def _build_attack(
+    ip: str, events: Sequence[AuthEvent], start: int, threshold: int
+) -> BruteForceAttack:
+    """Décrit l'attaque dont la série d'échecs commence à ``start``."""
+    # On prolonge la série au-delà du seuil tant que les échecs durent.
+    end = start + threshold
+    while end < len(events) and not events[end].success:
+        end += 1
+
+    streak = events[start:end]
+    return BruteForceAttack(
+        ip=ip,
+        failures=len(streak),
+        users=tuple(sorted({event.user for event in streak})),
+        start=streak[0].timestamp,
+        end=streak[-1].timestamp,
+        # Si la série s'arrête sur une connexion réussie, l'attaquant a
+        # fini par trouver le mot de passe.
+        compromised=end < len(events),
+    )
+
+
+def detect_brute_force(
+    auth_events: Mapping[str, Iterable[AuthEvent]],
+    threshold: int = DEFAULT_BRUTE_FORCE_THRESHOLD,
+    window: int = DEFAULT_BRUTE_FORCE_WINDOW,
+) -> tuple[list[BruteForceAttack], list[str]]:
+    """Détecte ``threshold`` échecs de connexion consécutifs par IP.
+
+    Les échecs doivent en plus tenir dans ``window`` secondes, pour ne
+    pas confondre une attaque avec un utilisateur qui se trompe de mot
+    de passe de temps en temps.
+
+    Returns:
+        ``(attaques, ip_saines)`` : les attaques détectées et les IP
+        dont le cycle de détection s'est terminé sans rien trouver.
+
+    Raises:
+        ValueError: si ``threshold`` ou ``window`` n'est pas positif.
+    """
+    if threshold < 1 or window < 1:
+        raise ValueError("threshold et window doivent être >= 1")
+
+    attacks: list[BruteForceAttack] = []
+    cleared: list[str] = []
+
+    for ip, history in auth_events.items():
+        # Les fichiers sont lus l'un après l'autre : on remet les
+        # tentatives de cette IP dans l'ordre chronologique.
+        events = sorted(history)
+
+        if len(events) < threshold:
+            # Trop peu de tentatives pour atteindre le seuil : inutile
+            # d'analyser cette IP, on passe directement à la suivante.
+            cleared.append(ip)
+            continue
+
+        start = 0
+        while start + threshold <= len(events):
+            candidates = events[start:start + threshold]
+
+            for offset, event in enumerate(candidates):
+                if event.success:
+                    # Une réussite casse la série : la prochaine fenêtre
+                    # commencera juste après elle.
+                    start += offset + 1
+                    break
+            else:
+                # Pas de break : les `threshold` tentatives de la
+                # fenêtre sont toutes des échecs.
+                first, last = candidates[0], candidates[-1]
+                elapsed = (last.timestamp - first.timestamp).total_seconds()
+                if elapsed > window:
+                    # Échecs trop espacés dans le temps : on décale la
+                    # fenêtre d'un cran et on reprend le while.
+                    start += 1
+                    continue
+
+                attacks.append(_build_attack(ip, events, start, threshold))
+                # Attaque confirmée : on arrête l'analyse de cette IP.
+                break
+        else:
+            # Pas de break : toutes les fenêtres ont été examinées sans
+            # trouver d'attaque. Le cycle de détection est complet et
+            # l'IP est validée comme saine.
+            cleared.append(ip)
+
+    return attacks, cleared
