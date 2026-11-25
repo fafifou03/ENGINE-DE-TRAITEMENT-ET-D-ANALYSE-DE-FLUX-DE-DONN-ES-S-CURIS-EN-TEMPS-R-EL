@@ -213,3 +213,47 @@ def render_report(
             render_alerts(alerts),
         ]
     )
+
+
+def build_security_report(
+    stats: Aggregates,
+    counters: Mapping[str, int],
+    comparisons: Mapping[str, frozenset[str]],
+    alerts: Sequence[Alert],
+) -> dict[str, Any]:
+    """Résumé de l'analyse sous une forme sérialisable en JSON."""
+    first, last = stats.first_seen, stats.last_seen
+    return {
+        "flux": dict(counters),
+        "periode": {
+            "debut": first.isoformat() if first else None,
+            "fin": last.isoformat() if last else None,
+        },
+        "par_niveau": dict(stats.by_level),
+        "par_categorie": dict(stats.by_category),
+        "par_utilisateur": dict(stats.by_user),
+        "erreurs_par_ip": dict(stats.errors_by_ip),
+        "ip_actives": sort_ips(stats.active_ips),
+        "ip_en_erreur": sort_ips(stats.error_ips),
+        "comparaison_liste_noire": {
+            name: sort_ips(ips) for name, ips in comparisons.items()
+        },
+        "alertes": [alert._asdict() for alert in alerts],
+    }
+
+
+def display_path(path: Path) -> str:
+    """Chemin relatif au dossier courant quand c'est possible."""
+    try:
+        return str(path.resolve().relative_to(Path.cwd()))
+    except ValueError:
+        return str(path)
+
+
+def export_json(data: Mapping[str, Any], path: str | Path) -> Path:
+    """Écrit ``data`` dans un fichier JSON et renvoie son chemin."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2)
+    return target
