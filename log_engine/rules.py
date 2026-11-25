@@ -66,3 +66,136 @@ def apply_security_rules(*args: SecurityRule, **kwargs: Any) -> list[Alert]:
         key=lambda alert: SEVERITY_RANK.get(alert.severity, 0),
         reverse=True,
     )
+
+
+# ----------------------------------------------------------------------
+# Règles disponibles
+# ----------------------------------------------------------------------
+def rule_brute_force(
+    *,
+    stats: Aggregates,
+    threshold: int = DEFAULT_BRUTE_FORCE_THRESHOLD,
+    window: int = DEFAULT_BRUTE_FORCE_WINDOW,
+    **_: Any,
+) -> list[Alert]:
+    """Signale les séries d'échecs de connexion consécutifs."""
+    attacks, _cleared = detect_brute_force(
+        stats.auth_events, threshold, window
+    )
+    alerts = []
+    for attack in attacks:
+        message = (
+            f"{attack.failures} échecs de connexion consécutifs entre "
+            f"{attack.start:%H:%M:%S} et {attack.end:%H:%M:%S} "
+            f"(comptes visés : {', '.join(attack.users)})"
+        )
+        if attack.compromised:
+            message += " puis CONNEXION RÉUSSIE : compte compromis"
+        severity = "CRITICAL" if attack.compromised else "ERROR"
+        alerts.append(Alert("force_brute", severity, attack.ip, message))
+    return alerts
+
+
+def rule_blacklisted_ips(
+    *,
+    stats: Aggregates,
+    blacklist: frozenset[str] = frozenset(),
+    **_: Any,
+) -> list[Alert]:
+    """Signale les adresses de la liste noire vues dans les logs."""
+    return [
+        Alert(
+            "liste_noire",
+            "ERROR",
+            ip,
+            "adresse de la liste noire active "
+            f"({stats.errors_by_ip.get(ip, 0)} erreur(s) générée(s))",
+        )
+        for ip in sorted(stats.active_ips & blacklist)
+    ]
+
+
+def rule_error_burst(
+    *,
+    stats: Aggregates,
+    max_errors: int = DEFAULT_MAX_ERRORS_PER_IP,
+    **_: Any,
+) -> list[Alert]:
+    """Signale les adresses qui génèrent un nombre anormal d'erreurs."""
+    return [
+        Alert(
+            "rafale_erreurs",
+            "WARNING",
+            ip,
+            f"{count} erreurs générées (seuil : {max_errors})",
+        )
+        for ip, count in sorted(stats.errors_by_ip.items())
+        if count > max_errors
+    ]
+
+
+def rule_sensitive_ports(
+    *,
+    stats: Aggregates,
+    sensitive_ports: frozenset[int] = SENSITIVE_PORTS,
+    **_: Any,
+) -> list[Alert]:
+    """Signale les connexions vers des ports d'administration."""
+    alerts = []
+    for source, targets in sorted(stats.outbound_targets.items()):
+        hits = sorted(
+            target for target in targets if target[1] in sensitive_ports
+        )
+        if not hits:
+            continue
+        listing = ", ".join(
+            f"{ip}:{port}/{protocol}" for ip, port, protocol in hits
+        )
+        alerts.append(
+            Alert(
+                "ports_sensibles",
+                "WARNING",
+                source,
+                f"connexion vers un port d'administration : {listing}",
+            )
+        )
+    return alerts
+
+
+def rule_rejected_lines(
+    *,
+    counters: Mapping[str, int] | None = None,
+    max_rejected_ratio: float = DEFAULT_MAX_REJECTED_RATIO,
+    **_: Any,
+) -> list[Alert]:
+    """Signale un flux dont trop de lignes sont inexploitables.
+
+    Un journal soudain rempli de lignes illisibles peut être le signe
+    d'une corruption ou d'une tentative de masquer des traces.
+    """
+    if not counters:
+        return []
+    read = counters.get("lignes_lues", 0)
+    rejected = read - counters.get("enregistrements_valides", 0)
+    if not read or rejected / read <= max_rejected_ratio:
+        return []
+    return [
+        Alert(
+            "lignes_rejetees",
+            "WARNING",
+            "flux",
+            f"{rejected / read:.0%} des lignes rejetées "
+            f"(seuil : {max_rejected_ratio:.0%})",
+        )
+    ]
+
+
+# Registre des règles : le nom (utilisé en ligne de commande) pointe
+# directement sur l'objet fonction.
+AVAILABLE_RULES: dict[str, SecurityRule] = {
+    "force_brute": rule_brute_force,
+    "liste_noire": rule_blacklisted_ips,
+    "rafale_erreurs": rule_error_burst,
+    "ports_sensibles": rule_sensitive_ports,
+    "lignes_rejetees": rule_rejected_lines,
+}
