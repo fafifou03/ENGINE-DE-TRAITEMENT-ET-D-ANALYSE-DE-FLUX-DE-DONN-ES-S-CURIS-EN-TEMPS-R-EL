@@ -1,6 +1,6 @@
 # Moteur de traitement et d'analyse de flux de logs sécurisé
 
-Projet final Python — ING3 — Équipe `fafifou03`, `sialmm`, `tthysma` et `LUCAS-info`.
+Projet final Python - ING3 - Équipe `fafifou03`, `sialmm`, `tthysma` et `LUCAS-info`.
 
 [Guide de démonstration et d’oral](Guide-demo-et-oral.md) · [Répartition des lots d’import](CONTRIBUTIONS.md)
 
@@ -23,13 +23,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Linux / macOS :
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
 
 Remarques :
 
