@@ -1,6 +1,6 @@
 # Moteur de traitement et d'analyse de flux de logs sécurisé
 
-Projet final Python - ING3 - Équipe `fafifou03`, `sialmm`, `tthysma` et `LUCAS-info`.
+Projet final Python - ING3 - Équipe : Fares ZRIBI (`fafifou03`),  Sami DJELLOUL(`Sialmm`),  Mathys LAMA (`tthysma`), Lucas MESSOUD (`LUCAS-info`).
 
 [Guide de démonstration et d’oral](Guide-demo-et-oral.md) · [Répartition des lots d’import](CONTRIBUTIONS.md)
 
