@@ -82,7 +82,7 @@ python -m mypy main.py log_engine tests
 
 ## Architecture
 
-[Consulter l’architecture du projet](<rapport format NoteBook et architecture du projet/architecture/architecture.md>)
+[Consulter l’architecture du projet](<rapport format NoteBook et architecture du projet/architecture.md>)
 
 ```
 .
@@ -104,7 +104,7 @@ python -m mypy main.py log_engine tests
 ├── tests/                  tests pytest (unitaires et de bout en bout)
 └── rapport format NoteBook et architecture du projet/
     ├── rapport.ipynb       rapport de fonctionnement
-    └── architecture/       description des modules et du flux de données
+    └── architecture.md       description des modules et du flux de données
 ```
 
 Le traitement est une chaîne d'itérateurs paresseux ; seule l'agrégation
