@@ -1,6 +1,5 @@
 # Architecture du projet
 
-Le moteur analyse des journaux système et réseau depuis la ligne de commande. Pour observer chaque étape sur le jeu fourni, ouvrez le [rapport Jupyter](../rapport.ipynb). Pour lancer la démo, suivez le [guide de lancement et de test](../../Guide-de-lancement.md).
 
 ## Arborescence du projet Python
 
