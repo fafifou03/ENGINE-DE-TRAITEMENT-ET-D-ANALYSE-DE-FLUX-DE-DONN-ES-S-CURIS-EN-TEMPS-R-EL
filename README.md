@@ -2,7 +2,7 @@
 
 Projet final Python - ING3 - Équipe : Fares ZRIBI (`fafifou03`),  Sami DJELLOUL(`Sialmm`),  Mathys LAMA (`tthysma`), Lucas MESSOUD (`LUCAS-info`).
 
-[Guide de lancement du projet](Guide-de-lancement.md)
+[Guide de lancement et de test du projet](Guide-de-lancement.md)
 
 Plateforme en ligne de commande qui ingère, filtre, transforme et analyse de
 gros journaux de logs système/réseau **sans jamais charger les fichiers entiers
