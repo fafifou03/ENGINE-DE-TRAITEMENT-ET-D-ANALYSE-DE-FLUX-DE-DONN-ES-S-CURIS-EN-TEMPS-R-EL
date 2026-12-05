@@ -60,6 +60,13 @@ def test_read_log_sources_skips_unreadable_source(tmp_path: Path) -> None:
 
 
 # --- Parsing -------------------------------------------------------------
+def test_timestamps_share_a_utc_timeline() -> None:
+    suffix = " | INFO | 192.0.2.1:42/TCP | alice | test"
+    times = ["2026-01-01T10:00:00", "2026-01-01T10:00:00Z",
+             "2026-01-01T11:00:00+01:00"]
+    assert len({parse_line(t + suffix)["timestamp"] for t in times}) == 1
+
+
 def test_parse_line_builds_a_dictionary() -> None:
     record = parse_line(LINE)
 

@@ -173,7 +173,8 @@ def open_stream(
 
 
 def show_preview(
-    sources: Sequence[Path], args: argparse.Namespace
+    sources: Sequence[Path], args: argparse.Namespace,
+    extra_filters: Sequence[RecordPredicate] = (),
 ) -> None:
     """Affiche les premiers enregistrements normalisés.
 
@@ -181,7 +182,8 @@ def show_preview(
     nécessaires sont lues, quelle que soit la taille des fichiers.
     """
     lines = open_stream(sources, args.simulate, args.seed)
-    formatted = map(format_record, build_pipeline(lines))
+    records = build_pipeline(lines, extra_filters=extra_filters)
+    formatted = map(format_record, records)
     print(title(f"APERÇU : {args.preview} PREMIERS ENREGISTREMENTS"))
     for text in islice(formatted, args.preview):
         print(text)
@@ -245,7 +247,7 @@ def run(args: argparse.Namespace) -> int:
         extra_filters.append(lambda record: record["ip"] not in ignored)
 
     if args.preview:
-        show_preview(sources, args)
+        show_preview(sources, args, extra_filters)
 
     # Modules 1 et 2 : on assemble le pipeline. À ce stade aucune ligne
     # n'a encore été lue, tout est paresseux.

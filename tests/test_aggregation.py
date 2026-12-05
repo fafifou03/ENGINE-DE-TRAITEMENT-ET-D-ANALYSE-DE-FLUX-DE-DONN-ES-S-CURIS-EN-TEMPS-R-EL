@@ -99,6 +99,7 @@ def test_compare_with_blacklist_set_operations() -> None:
 
     result = compare_with_blacklist(active, errors, blacklist)
 
+    assert result["actives_ou_blacklistees"] == {"A", "B", "D"}
     assert result["surveillance"] == {"A", "B", "C", "D"}  # union
     assert result["blacklistees_actives"] == {"C"}  # intersection
     assert result["blacklistees_inactives"] == {"D"}  # différence
@@ -137,6 +138,14 @@ def test_success_after_streak_means_compromised() -> None:
 
     assert attacks[0].failures == 6
     assert attacks[0].compromised is True
+
+
+def test_success_for_another_user_keeps_attack_unconfirmed() -> None:
+    events = make_auth_events("FFFFFS")
+    events[-1] = events[-1]._replace(user="bob")
+    attacks, _ = detect_brute_force({"ip": events})
+    assert len(attacks) == 1
+    assert not attacks[0].compromised
 
 
 def test_success_breaks_the_streak() -> None:

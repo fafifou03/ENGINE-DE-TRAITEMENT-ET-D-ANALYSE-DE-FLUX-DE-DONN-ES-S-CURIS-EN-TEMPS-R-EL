@@ -19,7 +19,7 @@ connexion (``["10.0.0.8", 22, "TCP"]``), soit une chaîne brute.
 import json
 import logging
 from collections.abc import Iterable, Iterator
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from log_engine.config import (
@@ -141,8 +141,13 @@ def parse_line(line: str) -> LogRecord:
     raw_timestamp, level, raw_connection, user, raw_payload = fields
 
     try:
+        # Les dates sans fuseau représentent des heures UTC.
+        if raw_timestamp.endswith("Z"):
+            raw_timestamp = raw_timestamp[:-1] + "+00:00"
         timestamp = datetime.fromisoformat(raw_timestamp)
-    except ValueError as exc:
+        if timestamp.tzinfo is not None:
+            timestamp = timestamp.astimezone(timezone.utc).replace(tzinfo=None)
+    except (ValueError, OverflowError) as exc:
         raise LogParseError(
             f"horodatage invalide : {raw_timestamp!r}"
         ) from exc

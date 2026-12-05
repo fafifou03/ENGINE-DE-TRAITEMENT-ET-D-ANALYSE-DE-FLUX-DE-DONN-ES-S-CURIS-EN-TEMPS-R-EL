@@ -4,7 +4,7 @@ L’équipe a travaillé sur des copies locales avant de réunir le projet dans 
 
 ## Ordre des lots d’import
 
-Chaque compte est associé à cinq lots selon leur sujet. Cette répartition sert à la relecture et à la préparation de l’oral. L’historique local et l’attribution des modifications d’origine restent à confirmer par l’équipe.
+Chaque compte est associé à cinq lots selon leur sujet. Cette répartition sert à la relecture et à la préparation de l’oral. L’enseignante a approuvé le groupe de quatre.
 
 Le commit d’initialisation de GitHub est conservé comme point de départ du dépôt. Sa date est celle de sa création sur GitHub.
 

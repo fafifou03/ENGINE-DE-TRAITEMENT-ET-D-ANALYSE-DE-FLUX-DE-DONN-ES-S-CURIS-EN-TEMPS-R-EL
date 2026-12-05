@@ -174,15 +174,16 @@ def compare_with_blacklist(
     * ``&`` intersection : IP blacklistées réellement actives ;
     * ``-`` différence : IP blacklistées jamais vues, et IP en erreur
       absentes de la liste noire (candidates à l'ajout) ;
-    * ``^`` différence symétrique : IP qui sont en erreur *ou*
-      blacklistées, mais pas les deux, c'est-à-dire les cas où la liste
-      noire et l'observation ne sont pas d'accord.
+    * ``^`` différence symétrique : IP actives ou blacklistées,
+      présentes dans un seul des deux ensembles. La comparaison entre
+      IP en erreur et liste noire est également fournie.
     """
     return {
         "surveillance": frozenset(active_ips | blacklist),
         "blacklistees_actives": frozenset(active_ips & blacklist),
         "blacklistees_inactives": blacklist - active_ips,
         "erreurs_hors_blacklist": frozenset(error_ips - blacklist),
+        "actives_ou_blacklistees": frozenset(active_ips ^ blacklist),
         "divergences": frozenset(error_ips ^ blacklist),
     }
 
@@ -200,15 +201,15 @@ def _build_attack(
         end += 1
 
     streak = events[start:end]
+    users = {event.user for event in streak}
     return BruteForceAttack(
         ip=ip,
         failures=len(streak),
-        users=tuple(sorted({event.user for event in streak})),
+        users=tuple(sorted(users)),
         start=streak[0].timestamp,
         end=streak[-1].timestamp,
-        # Si la série s'arrête sur une connexion réussie, l'attaquant a
-        # fini par trouver le mot de passe.
-        compromised=end < len(events),
+        # La réussite doit concerner un compte visé par cette série.
+        compromised=end < len(events) and events[end].user in users,
     )
 
 

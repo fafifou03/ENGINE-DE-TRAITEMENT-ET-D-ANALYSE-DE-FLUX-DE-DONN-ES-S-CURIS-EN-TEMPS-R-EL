@@ -28,6 +28,7 @@ COMPARISON_LABELS: dict[str, tuple[str, str]] = {
     "erreurs_hors_blacklist": (
         "En erreur, hors blacklist", "erreurs - blacklist",
     ),
+    "actives_ou_blacklistees": ("IP exclusives", "actives ^ blacklist"),
     "divergences": ("Divergences", "erreurs ^ blacklist"),
 }
 

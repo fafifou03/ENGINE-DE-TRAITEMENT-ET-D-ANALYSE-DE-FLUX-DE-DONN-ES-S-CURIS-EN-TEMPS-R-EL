@@ -79,6 +79,21 @@ def test_main_with_simulated_stream_only(
     assert "Lignes lues       : 500" in capsys.readouterr().out
 
 
+def test_preview_respects_ignored_ip(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "input.log"
+    source.write_text("".join(
+        f"2026-01-01T10:00:00 | INFO | {ip}:80/TCP | alice | test\n"
+        for ip in ("192.0.2.1", "192.0.2.2")
+    ), encoding="utf-8")
+    assert main([str(source), "--preview", "1", "--ignore-ip", "192.0.2.1",
+                 "--report-dir", str(tmp_path)]) == 0
+    output = capsys.readouterr().out
+    assert "192.0.2.2:80" in output
+    assert "192.0.2.1:80" not in output
+
+
 def test_main_ignore_ip_filter(
     dataset: list[Path], tmp_path: Path
 ) -> None:

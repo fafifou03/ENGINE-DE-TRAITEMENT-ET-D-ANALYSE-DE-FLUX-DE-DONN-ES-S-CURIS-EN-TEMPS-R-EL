@@ -21,7 +21,7 @@ La commande de démonstration fonctionne avec la bibliothèque standard. Elle a 
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Les 90 tests fournis ont réussi lors de la vérification. Pour rejouer le notebook et installer l’environnement complet, le README d’origine indique que les dépendances ont été figées avec Python 3.14. Créez alors le venv avec Python 3.14, puis lancez `python -m pip install -r requirements.txt` et `python -m notebook notebooks/rapport.ipynb` depuis ce venv. Le notebook contient déjà des graphiques et des résultats enregistrés.
+Les 93 tests fournis ont réussi lors de la vérification. Pour rejouer le notebook et installer l’environnement complet, le README d’origine indique que les dépendances ont été figées avec Python 3.14. Créez alors le venv avec Python 3.14, puis lancez `python -m pip install -r requirements.txt` et `python -m notebook notebooks/rapport.ipynb` depuis ce venv. Le notebook contient déjà des graphiques et des résultats enregistrés.
 
 ## Déroulé de la démonstration
 
@@ -48,7 +48,7 @@ Les 90 tests fournis ont réussi lors de la vérification. Pour rejouer le noteb
 | 3 | 2 min | Montre les statistiques à l’écran et `aggregate` dans `aggregation.py`. Explique `defaultdict(int)`, l’intersection entre IP actives et liste noire, puis déroule une fenêtre de cinq échecs dans `detect_brute_force`. |
 | 4 | 2 min | Montre `apply_security_rules` dans `rules.py` et les deux rapports. Explique comment `main.py` passe les règles, les paramètres et les portées au moteur et à l’audit. Rejoue le filtre sur l’IP si le temps le permet. |
 
-Adaptez les rôles aux contributions réelles de chacun. L’énoncé écrit prévoit un trinôme. Vérifiez que le passage à quatre correspond bien au format convenu avec votre enseignant.
+Adaptez les rôles aux contributions réelles de chacun. L’enseignante a approuvé le groupe de quatre.
 
 ## Questions à répéter à quatre
 

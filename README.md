@@ -11,6 +11,8 @@ rafales d'erreurs...) et exporte un rapport d'analyse et un rapport d'audit.
 
 ## Installation
 
+Utilisez **Python 3.14** pour installer toutes les dépendances et exécuter le notebook. Vérifiez la version avec `python --version` avant de créer le venv. Version testée : Python 3.14.5.
+
 Le projet s'exécute dans un environnement virtuel isolé. Toutes les
 dépendances (y compris Jupyter, pytest, flake8 et mypy) sont figées dans
 `requirements.txt`.
@@ -115,6 +117,8 @@ fichiers -> read_log_sources -> nettoyage -> parsing -> normalisation
 horodatage          | niveau | ip:port/protocole      | utilisateur | payload
 2026-11-02T08:31:27 | ERROR  | 203.0.113.45:51514/TCP | admin       | {"event": "login_failed", "code": 401}
 ```
+
+Les horodatages sans fuseau sont interprétés en UTC. Les décalages explicites sont convertis en UTC.
 
 Le payload est un objet JSON, un tableau JSON décrivant une connexion
 (`["10.0.0.6", 22, "TCP"]`) ou une chaîne brute.
