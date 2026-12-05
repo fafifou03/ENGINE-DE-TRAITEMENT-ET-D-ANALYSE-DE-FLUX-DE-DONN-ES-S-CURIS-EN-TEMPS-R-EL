@@ -65,11 +65,11 @@ python -m log_engine.simulator -o essai.big.log -n 500000
 
 ## Rapport
 
-Le rapport illustré est le notebook `notebooks/rapport.ipynb` (déjà exécuté,
+Le rapport illustré est le notebook [rapport.ipynb](<rapport format NoteBook et architecture du projet/rapport.ipynb>) (déjà exécuté,
 résultats et graphiques inclus). Pour le rejouer :
 
 ```bash
-jupyter notebook notebooks/rapport.ipynb
+jupyter notebook "rapport format NoteBook et architecture du projet/rapport.ipynb"
 ```
 
 ## Tests et qualité
@@ -81,6 +81,8 @@ python -m mypy main.py log_engine tests
 ```
 
 ## Architecture
+
+[Consulter l’architecture du projet](<rapport format NoteBook et architecture du projet/architecture/README.md>)
 
 ```
 .
@@ -100,7 +102,9 @@ python -m mypy main.py log_engine tests
 │   └── simulator.py        générateur du jeu de données de test
 ├── data/                   3 fichiers de logs + blacklist.txt
 ├── tests/                  tests pytest (unitaires et de bout en bout)
-└── notebooks/rapport.ipynb rapport de fonctionnement
+└── rapport format NoteBook et architecture du projet/
+    ├── rapport.ipynb       rapport de fonctionnement
+    └── architecture/       description des modules et du flux de données
 ```
 
 Le traitement est une chaîne d'itérateurs paresseux ; seule l'agrégation

@@ -33,7 +33,7 @@ Pour utiliser les commandes courtes ci-dessous, activez le venv dans le terminal
 Avant l’oral, ouvrez le rapport dans un deuxième terminal où le venv est également actif. Les graphiques sont déjà enregistrés. Pour vérifier le notebook sur votre machine, utilisez la commande de redémarrage du noyau et de réexécution de toutes les cellules dans Jupyter.
 
 ```bash
-python -m notebook notebooks/rapport.ipynb
+python -m notebook "rapport format NoteBook et architecture du projet/rapport.ipynb"
 ```
 
 ## Suivre un événement du fichier au terminal
