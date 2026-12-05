@@ -2,6 +2,48 @@
 
 Le moteur analyse des journaux système et réseau depuis la ligne de commande. Pour observer chaque étape sur le jeu fourni, ouvrez le [rapport Jupyter](../rapport.ipynb). Pour lancer la démo, suivez le [guide de lancement et de test](../../Guide-de-lancement.md).
 
+## Arborescence du projet Python
+
+```text
+.
+├── data/
+│   ├── blacklist.txt
+│   ├── serveur_auth.log
+│   ├── serveur_interne.log
+│   └── serveur_web.log
+├── log_engine/
+│   ├── __init__.py
+│   ├── aggregation.py
+│   ├── audit.py
+│   ├── config.py
+│   ├── exceptions.py
+│   ├── ingestion.py
+│   ├── models.py
+│   ├── pipeline.py
+│   ├── reporting.py
+│   ├── rules.py
+│   └── simulator.py
+├── rapport format NoteBook et architecture du projet/
+│   ├── architecture/
+│   │   └── architecture.md
+│   └── rapport.ipynb
+├── tests/
+│   ├── __init__.py
+│   ├── conftest.py
+│   ├── test_aggregation.py
+│   ├── test_audit.py
+│   ├── test_ingestion.py
+│   ├── test_main.py
+│   ├── test_pipeline.py
+│   └── test_rules.py
+├── .gitignore
+├── Guide-de-lancement.md
+├── main.py
+├── README.md
+├── requirements.txt
+└── setup.cfg
+```
+
 ## Parcours d’une ligne de log
 
 | Étape | Module | Rôle |

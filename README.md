@@ -82,7 +82,7 @@ python -m mypy main.py log_engine tests
 
 ## Architecture
 
-[Consulter l’architecture du projet](<rapport format NoteBook et architecture du projet/architecture/README.md>)
+[Consulter l’architecture du projet](<rapport format NoteBook et architecture du projet/architecture/architecture.md>)
 
 ```
 .
