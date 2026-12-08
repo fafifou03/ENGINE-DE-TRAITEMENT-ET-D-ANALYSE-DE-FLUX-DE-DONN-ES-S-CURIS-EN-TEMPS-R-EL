@@ -44,21 +44,15 @@ Depuis le dossier contenant `main.py`, lancez :
 python main.py
 ```
 
-Tapez le numéro choisi, puis Entrée. Après chaque résultat, le menu revient. Les options ci-dessous peuvent être montrées dans l’ordre ou séparément.
+Tapez un numéro puis Entrée. Commencez par le choix **1** pour montrer le fonctionnement du projet de bout en bout. Les choix **2 à 5** ouvrent les modules du cahier des charges. Dans un module, tapez **0** pour revenir au menu principal. Au menu principal, **0** quitte le programme.
 
-| N° | Manipulation | Résultat à montrer sur les données fournies |
+| Choix principal | Fonctionnalités à tester dans le sous-menu | Repère pour la soutenance |
 | --- | --- | --- |
-| 1 | Lire les lignes brutes | Cinq lignes au format d’origine. Montrez les champs séparés par `\|`. |
-| 2 | Voir les événements normalisés | Cinq événements prêts à analyser. Repérez l’utilisateur `rose` et la catégorie `auth_succes` dans le premier. |
-| 3 | Compter les lignes | 9 000 lignes lues et 8 633 événements analysés. Les rejets comprennent 127 lignes vides ou commentaires, 110 lignes illisibles et 130 lignes invalides. |
-| 4 | Afficher les statistiques | Répartition par niveau, par catégorie et classement des utilisateurs. |
-| 5 | Comparer les IP | 31 IP actives, 5 sur liste noire, 2 communes et 32 présentes dans exactement un des deux ensembles. |
-| 6 | Tester les règles | Dans le sous-menu, choisissez une règle ou tapez 0 pour les tester toutes. Ensemble, elles produisent 6 alertes. Repérez les six échecs sur `root` suivis d’une réussite depuis `198.51.100.23`. |
-| 7 | Exclure une IP | Appuyez sur Entrée pour utiliser `198.51.100.23`. Il reste 4 alertes. Ce filtre s’applique uniquement à ce passage. |
-| 8 | Afficher l’audit | Montrez le nom, le type et l’aperçu d’une variable inspectée pendant l’analyse. |
-| 9 | Simuler un flux | 20 000 lignes simulées par défaut. Montrez la durée et le pic mémoire, qui varient selon la machine. |
-| 10 | Exporter les rapports | Ouvrez les fichiers annoncés : `reports/rapport_securite.json` contient les alertes et `reports/rapport_audit.json` les informations d’exécution. |
-| 0 | Quitter le menu principal | Retour au terminal. |
+| 1 - Analyse complète | Exécution directe sur les trois journaux, puis export des deux rapports JSON. | 9 000 lignes lues, 8 633 événements analysés et 6 alertes. |
+| 2 - Module 1 | 1. Lire les lignes brutes, leur dictionnaire et leur tuple de connexion. 2. Simuler 20 000 lignes et mesurer le pic mémoire. | Repérez les trois valeurs du tuple : IP, port et protocole. |
+| 3 - Module 2 | 1. Comparer deux exemples avant et après transformation. 2. Voir les premiers événements normalisés. 3. Compter les rejets. 4. Exclure une IP. | Le premier exemple normalise le niveau et l’utilisateur. Le second présente une IP invalide. Pour le filtre, Entrée accepte l’IP proposée et laisse 4 alertes. |
+| 4 - Module 3 | 1. Examiner les statistiques. 2. Comparer les ensembles d’IP. 3. Détecter la force brute. | 32 adresses dans la différence symétrique et deux alertes de force brute. Comparez les comptes visés, la longueur des séries et leur issue. |
+| 5 - Module 4 | 1. Choisir une règle ou toutes les règles. 2. Afficher l’audit. 3. Exporter les rapports JSON. | Ouvrez `reports/rapport_securite.json` et `reports/rapport_audit.json`. Dans le sélecteur de règles, 0 lance toutes les règles. |
 
 Pour expliquer la lecture en flux, ouvrez le graphique mémoire de la section 2.4 du notebook. Pour expliquer le déclenchement d’une alerte, utilisez la fenêtre de cinq échecs consécutifs sur 120 secondes illustrée en section 4.3.
 

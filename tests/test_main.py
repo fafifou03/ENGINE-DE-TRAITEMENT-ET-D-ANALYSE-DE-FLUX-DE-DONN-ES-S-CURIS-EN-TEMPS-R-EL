@@ -143,18 +143,24 @@ def test_menu_isolates_actions_and_exports_on_request(
         assert main(["--menu", "--report-dir", str(tmp_path)]) == 0
         return capsys.readouterr().out
 
-    output = select("2", "0")
+    output = select("2", "1", "0", "3", "1", "2", "0", "0")
+    assert "Tuple de connexion" in output
+    assert "Rejet : adresse IP invalide" in output
     assert "PREMIERS ENREGISTREMENTS" in output
     assert "ALERTES DE SÉCURITÉ" not in output
     assert not list(tmp_path.iterdir())
 
-    output = select("7", "", "6", "0", "0")
+    output = select("3", "4", "", "0", "5", "1", "0", "0", "0")
     assert "ALERTES DE SÉCURITÉ (4)" in output
     assert "ALERTES DE SÉCURITÉ (6)" in output
     assert not list(tmp_path.iterdir())
 
-    output = select("10", "0")
+    output = select("5", "3", "0", "0")
     assert "RAPPORTS EXPORTÉS" in output
     assert "FLUX TRAITÉ" not in output
     assert (tmp_path / "rapport_securite.json").is_file()
     assert (tmp_path / "rapport_audit.json").is_file()
+
+    output = select("1", "0")
+    assert "FLUX TRAITÉ" in output
+    assert "ALERTES DE SÉCURITÉ (6)" in output

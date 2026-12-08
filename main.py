@@ -40,7 +40,7 @@ from log_engine.config import (
     REPORT_DIR,
 )
 from log_engine.exceptions import LogEngineError
-from log_engine.ingestion import read_log_sources
+from log_engine.ingestion import read_log_sources, safe_parse
 from log_engine.models import RecordPredicate
 from log_engine.pipeline import build_pipeline, format_record, is_valid_ip
 from log_engine.reporting import (
@@ -247,9 +247,27 @@ def run(args: argparse.Namespace, section: str = "complet") -> int:
     sources = resolve_sources(args)
     if section == "brut":
         lines = open_stream(sources, args.simulate, args.seed)
-        print(title("LIGNES BRUTES"))
+        print(title("LECTURE ET PARSING"))
         for line in islice(lines, args.preview or 5):
-            print(line)
+            print(f"Ligne brute : {line}")
+            record = safe_parse(line)
+            if record is None:
+                print("Ligne illisible.")
+            else:
+                print(f"Dictionnaire : {record}")
+                print(f"Tuple de connexion : {record['connection']}")
+        return 0
+
+    if section == "exemple":
+        print(title("NORMALISATION ET VALIDATION"))
+        for ip in ("192.0.2.1", "999.0.0.1"):
+            line = f"2026-11-02T08:00:00 | warn | {ip}:80/tcp | BOB | test"
+            print(f"Avant : {line}")
+            normalized = next(build_pipeline([line]), None)
+            if normalized is None:
+                print(f"Rejet : adresse IP invalide ({ip}).")
+            else:
+                print(f"Après : {format_record(normalized)}")
         return 0
 
     # Filtres supplémentaires : des fonctions passées au pipeline.
@@ -339,17 +357,27 @@ def run(args: argparse.Namespace, section: str = "complet") -> int:
     return 0
 
 
-MENU = (
-    ("brut", "Lire les lignes brutes"),
-    ("apercu", "Voir les événements normalisés"),
-    ("flux", "Compter les lignes retenues et rejetées"),
-    ("statistiques", "Afficher les statistiques et les utilisateurs actifs"),
-    ("ip", "Comparer les adresses IP avec la liste noire"),
-    ("alertes", "Tester les règles de sécurité"),
-    ("filtre", "Exclure une IP et voir les alertes restantes"),
-    ("audit", "Inspecter les variables du moteur"),
-    ("simulation", "Mesurer la mémoire sur un flux simulé"),
-    ("export", "Exporter les deux rapports JSON"),
+MODULES = (
+    ("Module 1 - Ingestion et générateurs", (
+        ("brut", "Lire les lignes, les dictionnaires et les tuples"),
+        ("simulation", "Mesurer la mémoire sur un flux simulé"),
+    )),
+    ("Module 2 - Transformation et filtrage", (
+        ("exemple", "Comparer avant et après sur deux lignes d’exemple"),
+        ("apercu", "Afficher les premiers événements normalisés"),
+        ("flux", "Compter les lignes retenues et rejetées"),
+        ("filtre", "Exclure une IP et afficher les alertes restantes"),
+    )),
+    ("Module 3 - Agrégation et détection", (
+        ("statistiques", "Afficher les compteurs et les utilisateurs actifs"),
+        ("ip", "Comparer les IP actives à la liste noire"),
+        ("force_brute", "Détecter les séries d’échecs de connexion"),
+    )),
+    ("Module 4 - Règles et audit", (
+        ("alertes", "Tester les règles de sécurité"),
+        ("audit", "Inspecter les variables du moteur"),
+        ("export", "Exporter les deux rapports JSON"),
+    )),
 )
 
 
@@ -361,44 +389,63 @@ def choose_number(prompt: str, maximum: int) -> int:
         print(f"Choisissez un numéro entre 0 et {maximum}.")
 
 
+def run_selection(args: argparse.Namespace, section: str) -> None:
+    options = argparse.Namespace(**vars(args))
+    options.preview = args.preview or 5
+    if section == "alertes":
+        print(" 0. Toutes les règles sélectionnées")
+        for index, name in enumerate(args.rules, 1):
+            print(f"{index:2}. {name}")
+        index = choose_number("Règle > ", len(args.rules))
+        if index:
+            options.rules = [args.rules[index - 1]]
+    elif section == "force_brute":
+        options.rules = ["force_brute"]
+        section = "alertes"
+    elif section == "filtre":
+        address = input("IP à exclure [198.51.100.23] > ").strip()
+        address = address or "198.51.100.23"
+        if not is_valid_ip(address):
+            print("Adresse IP invalide.")
+            return
+        options.ignore_ip = [*args.ignore_ip, address]
+        print(f"IP exclue : {address}")
+    elif section == "simulation":
+        options.sources = []
+        options.simulate = args.simulate or 20_000
+    options.memory = section == "simulation" or (section == "complet"
+                                                 and args.memory)
+    try:
+        run(options, section)
+    except (LogEngineError, OSError) as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+    finally:
+        if options.memory and tracemalloc.is_tracing():
+            tracemalloc.stop()
+
+
 def run_menu(args: argparse.Namespace) -> int:
     while True:
-        print("\nMenu du moteur de logs")
-        for number, (_, label) in enumerate(MENU, 1):
+        print("\nMenu du moteur de logs\n 1. Lancer l’analyse complète")
+        for number, (label, _) in enumerate(MODULES, 2):
             print(f"{number:2}. {label}")
         print(" 0. Quitter")
-        number = choose_number("Votre choix > ", len(MENU))
+        number = choose_number("Votre choix > ", len(MODULES) + 1)
         if number == 0:
             return 0
-        section, _ = MENU[number - 1]
-        options = argparse.Namespace(**vars(args))
-        options.preview = args.preview or 5
-        if section == "alertes":
-            print(" 0. Toutes les règles sélectionnées")
-            for index, name in enumerate(args.rules, 1):
-                print(f"{index:2}. {name}")
-            index = choose_number("Règle > ", len(args.rules))
-            if index:
-                options.rules = [args.rules[index - 1]]
-        elif section == "filtre":
-            address = input("IP à exclure [198.51.100.23] > ").strip()
-            address = address or "198.51.100.23"
-            if not is_valid_ip(address):
-                print("Adresse IP invalide.")
-                continue
-            options.ignore_ip = [*args.ignore_ip, address]
-            print(f"IP exclue : {address}")
-        elif section == "simulation":
-            options.sources = []
-            options.simulate = args.simulate or 20_000
-        options.memory = section == "simulation"
-        try:
-            run(options, section)
-        except (LogEngineError, OSError) as exc:
-            print(f"Erreur : {exc}", file=sys.stderr)
-        finally:
-            if options.memory and tracemalloc.is_tracing():
-                tracemalloc.stop()
+        if number == 1:
+            run_selection(args, "complet")
+            continue
+        label, actions = MODULES[number - 2]
+        while True:
+            print(f"\n{label}")
+            for index, (_, description) in enumerate(actions, 1):
+                print(f"{index:2}. {description}")
+            print(" 0. Retour au menu principal")
+            index = choose_number("Fonctionnalité > ", len(actions))
+            if index == 0:
+                break
+            run_selection(args, actions[index - 1][0])
 
 
 def main(argv: Sequence[str] | None = None) -> int:

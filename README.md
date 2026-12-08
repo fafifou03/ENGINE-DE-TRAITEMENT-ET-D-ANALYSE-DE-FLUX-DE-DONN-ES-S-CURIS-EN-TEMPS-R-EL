@@ -40,6 +40,8 @@ Remarques :
 
 ## Utilisation
 
+Au menu principal, le choix 1 lance toute l’analyse. Les choix 2 à 5 ouvrent respectivement les modules d’ingestion, de transformation, d’agrégation et de règles/audit.
+
 ```bash
 python main.py                                # ouvre le menu numéroté
 python main.py --complet                      # analyse complète du jeu fourni
