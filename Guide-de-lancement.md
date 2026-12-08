@@ -1,6 +1,6 @@
 # Guide de lancement et de test du projet
 
-Préparez l’environnement avant la soutenance. Le jour de la présentation, commencez à « Suivre un événement » et gardez le notebook ouvert pour montrer les graphiques.
+Préparez l’environnement avant la soutenance. Le jour de la présentation, commencez à « Ouvrir le menu » et gardez le notebook ouvert pour montrer les graphiques.
 
 ## Python
 
@@ -36,42 +36,33 @@ Avant l’oral, ouvrez le rapport dans un deuxième terminal où le venv est ég
 python -m notebook "rapport format NoteBook et architecture du projet/rapport.ipynb"
 ```
 
-## Suivre un événement du fichier au terminal
+## Ouvrir le menu
 
-Depuis la racine du dépôt, lancez la démo complète.
-
-```bash
-python main.py --preview 5
-```
-
-Montrez la première ligne de l’aperçu. On y retrouve l’utilisateur `rose`, l’adresse `192.168.1.27` et la catégorie `auth_succes`. Dans le notebook, les sections 2 et 3 permettent de suivre ce trajet. `read_log_file` fournit une ligne à la demande avec `yield`, et `yield from` enchaîne les fichiers. Le parseur sépare les cinq champs. Le pipeline normalise les valeurs avec `map`, écarte les entrées invalides avec `filter` et attribue une catégorie avec `match-case`.
-
-Revenez au terminal. Sur **9 000 lignes lues**, le moteur analyse **8 633 événements**. Expliquez l’écart en montrant les trois compteurs de rejet : 127 lignes vides ou commentaires, 110 lignes illisibles et 130 lignes invalides.
-
-## Expliquer une alerte puis tester un filtre
-
-La démo produit **6 alertes**. Prenez celle de `198.51.100.23` : six échecs rapprochés sur `root` sont suivis d’une connexion réussie à ce compte. Dans la section 4.3 du notebook, montrez comment une fenêtre de cinq échecs consécutifs en 120 secondes déclenche la détection. La réussite suivante explique la gravité `CRITICAL` dans ce scénario simulé.
-
-Relancez ensuite la même analyse en excluant cette IP.
+Depuis le dossier contenant `main.py`, lancez :
 
 ```bash
-python main.py --ignore-ip 198.51.100.23 --report-dir reports/filtre
+python main.py
 ```
 
-Vous devez retrouver **9 000 lignes lues et 4 alertes**. La règle de force brute et celle des ports sensibles concernaient toutes les deux l’adresse exclue. Le sous-dossier `filtre` permet de comparer les deux exécutions.
+Tapez le numéro choisi, puis Entrée. Après chaque résultat, le menu revient. Les options ci-dessous peuvent être montrées dans l’ordre ou séparément.
 
-## Montrer les statistiques et les rapports
+| N° | Manipulation | Résultat à montrer sur les données fournies |
+| --- | --- | --- |
+| 1 | Lire les lignes brutes | Cinq lignes au format d’origine. Montrez les champs séparés par `\|`. |
+| 2 | Voir les événements normalisés | Cinq événements prêts à analyser. Repérez l’utilisateur `rose` et la catégorie `auth_succes` dans le premier. |
+| 3 | Compter les lignes | 9 000 lignes lues et 8 633 événements analysés. Les rejets comprennent 127 lignes vides ou commentaires, 110 lignes illisibles et 130 lignes invalides. |
+| 4 | Afficher les statistiques | Répartition par niveau, par catégorie et classement des utilisateurs. |
+| 5 | Comparer les IP | 31 IP actives, 5 sur liste noire, 2 communes et 32 présentes dans exactement un des deux ensembles. |
+| 6 | Tester les règles | Dans le sous-menu, choisissez une règle ou tapez 0 pour les tester toutes. Ensemble, elles produisent 6 alertes. Repérez les six échecs sur `root` suivis d’une réussite depuis `198.51.100.23`. |
+| 7 | Exclure une IP | Appuyez sur Entrée pour utiliser `198.51.100.23`. Il reste 4 alertes. Ce filtre s’applique uniquement à ce passage. |
+| 8 | Afficher l’audit | Montrez le nom, le type et l’aperçu d’une variable inspectée pendant l’analyse. |
+| 9 | Simuler un flux | 20 000 lignes simulées par défaut. Montrez la durée et le pic mémoire, qui varient selon la machine. |
+| 10 | Exporter les rapports | Ouvrez les fichiers annoncés : `reports/rapport_securite.json` contient les alertes et `reports/rapport_audit.json` les informations d’exécution. |
+| 0 | Quitter le menu principal | Retour au terminal. |
 
-- Ouvrez `reports/rapport_securite.json`. Montrez `alertes`, puis `comparaison_liste_noire`. Sur les trois journaux fournis, 31 IP sont actives, 5 sont sur liste noire et 2 appartiennent aux deux ensembles. La différence symétrique contient donc **32 IP** (31 + 5 − 2 × 2). La section 4.2 du notebook illustre les quatre opérations ensemblistes.
-- Ouvrez `reports/rapport_audit.json`. Dans `portee_locale`, choisissez une variable et montrez son nom, son type et son aperçu. Dans la section 5 du notebook, expliquez que `*args` reçoit les fonctions de détection, que `**kwargs` transmet leurs paramètres et que `locals()` et `globals()` fournissent les deux portées inspectées.
+Pour expliquer la lecture en flux, ouvrez le graphique mémoire de la section 2.4 du notebook. Pour expliquer le déclenchement d’une alerte, utilisez la fenêtre de cinq échecs consécutifs sur 120 secondes illustrée en section 4.3.
 
-## Démontrer la lecture en flux
-
-```bash
-python main.py --simulate 20000 --memory --report-dir reports/simulation
-```
-
-Montrez **20 000 lignes lues** et la ligne « Pic mémoire ». Ouvrez ensuite le graphique de la section 2.4 du notebook. Pour 100 000 lignes, l’essai enregistré mesure environ **109 Mo** en chargeant les listes, contre **4 Mo** avec les générateurs. Le pic exact varie selon la machine. Les compteurs et les historiques par IP occupent toujours de la mémoire.
+Pour ouvrir le menu sur un fichier précis, lancez `python main.py --menu data/serveur_web.log`. La commande `python main.py --complet` exécute toute l’analyse et exporte les deux rapports en un seul passage.
 
 ## Vérifier la qualité du projet
 
@@ -81,7 +72,7 @@ python -m flake8 main.py log_engine tests
 python -m mypy main.py log_engine tests
 ```
 
-Les résultats attendus sont **93 tests réussis**, aucune remarque de `flake8` et **20 fichiers analysés sans erreur** par `mypy`. Pour expliquer un test concret, ouvrez `test_success_for_another_user_keeps_attack_unconfirmed` dans `tests/test_aggregation.py`. Il vérifie qu’une réussite de Bob après des échecs sur un autre utilisateur conserve l’alerte par IP sans déclarer ce compte compromis.
+Les résultats attendus sont **95 tests réussis**, aucune remarque de `flake8` et **20 fichiers analysés sans erreur** par `mypy`. Pour expliquer un test concret, ouvrez `test_success_for_another_user_keeps_attack_unconfirmed` dans `tests/test_aggregation.py`. Il vérifie qu’une réussite de Bob après des échecs sur un autre utilisateur conserve l’alerte par IP sans déclarer ce compte compromis.
 
 ## Se répartir la démonstration à quatre
 

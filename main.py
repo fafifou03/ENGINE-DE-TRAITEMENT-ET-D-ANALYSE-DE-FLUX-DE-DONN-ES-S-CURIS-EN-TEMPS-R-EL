@@ -6,7 +6,7 @@ Le script pilote l'ensemble du pipeline :
 
 Exemples ::
 
-    python main.py                              # jeu de test (data/*.log)
+    python main.py                              # menu de démonstration
     python main.py data/serveur_web.log -t 4    # un fichier, seuil à 4
     python main.py --preview 5                  # aperçu des enregistrements
     python main.py --simulate 200000 --memory   # flux simulé + mémoire
@@ -42,12 +42,16 @@ from log_engine.config import (
 from log_engine.exceptions import LogEngineError
 from log_engine.ingestion import read_log_sources
 from log_engine.models import RecordPredicate
-from log_engine.pipeline import build_pipeline, format_record
+from log_engine.pipeline import build_pipeline, format_record, is_valid_ip
 from log_engine.reporting import (
     build_security_report,
     display_path,
     export_json,
     format_table,
+    render_alerts,
+    render_counts,
+    render_flow,
+    render_ip_analysis,
     render_report,
     title,
 )
@@ -75,8 +79,11 @@ def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Déclare et lit les options de la ligne de commande."""
     parser = argparse.ArgumentParser(
         description="Moteur de traitement et d'analyse de logs sécurisé.",
-        epilog="Sans argument, analyse le jeu de test du dossier data/.",
+        epilog="Sans argument, ouvre le menu sur les journaux de data/.",
     )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--menu", action="store_true", help="menu numéroté")
+    mode.add_argument("--complet", action="store_true", help="rapport complet")
     parser.add_argument(
         "sources", nargs="*", type=Path,
         help="fichiers de logs à analyser, lus l'un après l'autre",
@@ -231,14 +238,19 @@ def render_audit(report: Mapping[str, Any]) -> str:
     )
 
 
-def run(args: argparse.Namespace) -> int:
-    """Exécute le pipeline complet et renvoie le code de sortie."""
+def run(args: argparse.Namespace, section: str = "complet") -> int:
+    """Exécute les étapes nécessaires à la section demandée."""
     started = time.perf_counter()
     if args.memory:
         tracemalloc.start()
 
     sources = resolve_sources(args)
-    blacklist = load_blacklist(args.blacklist)
+    if section == "brut":
+        lines = open_stream(sources, args.simulate, args.seed)
+        print(title("LIGNES BRUTES"))
+        for line in islice(lines, args.preview or 5):
+            print(line)
+        return 0
 
     # Filtres supplémentaires : des fonctions passées au pipeline.
     extra_filters: list[RecordPredicate] = []
@@ -246,8 +258,10 @@ def run(args: argparse.Namespace) -> int:
         ignored = frozenset(args.ignore_ip)
         extra_filters.append(lambda record: record["ip"] not in ignored)
 
-    if args.preview:
+    if section == "apercu" or (section == "complet" and args.preview):
         show_preview(sources, args, extra_filters)
+        if section == "apercu":
+            return 0
 
     # Modules 1 et 2 : on assemble le pipeline. À ce stade aucune ligne
     # n'a encore été lue, tout est paresseux.
@@ -259,9 +273,28 @@ def run(args: argparse.Namespace) -> int:
     stats = aggregate(records)
     if not counters["lignes_lues"]:
         raise LogEngineError("aucune ligne n'a pu être lue")
+    if section == "flux":
+        print(render_flow(counters, stats))
+        return 0
+    if section == "statistiques":
+        print(render_counts(stats, args.top))
+        return 0
+    if section == "simulation":
+        print(render_performance(counters, sources,
+                                 time.perf_counter() - started))
+        return 0
+    if section == "audit":
+        print(render_audit(build_audit_report(locals(), globals())))
+        return 0
+
+    blacklist = load_blacklist(args.blacklist)
     comparisons = compare_with_blacklist(
         stats.active_ips, stats.error_ips, blacklist
     )
+
+    if section == "ip":
+        print(render_ip_analysis(stats, blacklist, comparisons))
+        return 0
 
     # Module 4 : les règles sont des fonctions passées en *args, leur
     # configuration voyage en **kwargs.
@@ -276,10 +309,15 @@ def run(args: argparse.Namespace) -> int:
         max_errors=args.max_errors,
     )
 
-    print(render_report(stats, counters, blacklist, comparisons, alerts,
-                        args.top))
-    elapsed = time.perf_counter() - started
-    print(render_performance(counters, sources, elapsed))
+    if section in ("alertes", "filtre"):
+        print(render_alerts(alerts))
+        return 0
+
+    if section == "complet":
+        print(render_report(stats, counters, blacklist, comparisons, alerts,
+                            args.top))
+        elapsed = time.perf_counter() - started
+        print(render_performance(counters, sources, elapsed))
 
     security_path = export_json(
         build_security_report(stats, counters, comparisons, alerts),
@@ -292,7 +330,8 @@ def run(args: argparse.Namespace) -> int:
     audit_path = export_audit_report(
         audit_report, args.report_dir / "rapport_audit.json"
     )
-    print(render_audit(audit_report))
+    if section == "complet":
+        print(render_audit(audit_report))
 
     print(title("RAPPORTS EXPORTÉS"))
     print(f"Analyse de sécurité : {display_path(security_path)}")
@@ -300,15 +339,82 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
+MENU = (
+    ("brut", "Lire les lignes brutes"),
+    ("apercu", "Voir les événements normalisés"),
+    ("flux", "Compter les lignes retenues et rejetées"),
+    ("statistiques", "Afficher les statistiques et les utilisateurs actifs"),
+    ("ip", "Comparer les adresses IP avec la liste noire"),
+    ("alertes", "Tester les règles de sécurité"),
+    ("filtre", "Exclure une IP et voir les alertes restantes"),
+    ("audit", "Inspecter les variables du moteur"),
+    ("simulation", "Mesurer la mémoire sur un flux simulé"),
+    ("export", "Exporter les deux rapports JSON"),
+)
+
+
+def choose_number(prompt: str, maximum: int) -> int:
+    while True:
+        answer = input(prompt).strip()
+        if answer in map(str, range(maximum + 1)):
+            return int(answer)
+        print(f"Choisissez un numéro entre 0 et {maximum}.")
+
+
+def run_menu(args: argparse.Namespace) -> int:
+    while True:
+        print("\nMenu du moteur de logs")
+        for number, (_, label) in enumerate(MENU, 1):
+            print(f"{number:2}. {label}")
+        print(" 0. Quitter")
+        number = choose_number("Votre choix > ", len(MENU))
+        if number == 0:
+            return 0
+        section, _ = MENU[number - 1]
+        options = argparse.Namespace(**vars(args))
+        options.preview = args.preview or 5
+        if section == "alertes":
+            print(" 0. Toutes les règles sélectionnées")
+            for index, name in enumerate(args.rules, 1):
+                print(f"{index:2}. {name}")
+            index = choose_number("Règle > ", len(args.rules))
+            if index:
+                options.rules = [args.rules[index - 1]]
+        elif section == "filtre":
+            address = input("IP à exclure [198.51.100.23] > ").strip()
+            address = address or "198.51.100.23"
+            if not is_valid_ip(address):
+                print("Adresse IP invalide.")
+                continue
+            options.ignore_ip = [*args.ignore_ip, address]
+            print(f"IP exclue : {address}")
+        elif section == "simulation":
+            options.sources = []
+            options.simulate = args.simulate or 20_000
+        options.memory = section == "simulation"
+        try:
+            run(options, section)
+        except (LogEngineError, OSError) as exc:
+            print(f"Erreur : {exc}", file=sys.stderr)
+        finally:
+            if options.memory and tracemalloc.is_tracing():
+                tracemalloc.stop()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Lance le moteur et traduit les erreurs en code de sortie."""
-    args = parse_arguments(argv)
+    arguments = sys.argv[1:] if argv is None else argv
+    args = parse_arguments(arguments)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.WARNING,
         format="%(levelname)s: %(message)s",
     )
     try:
+        if args.menu or not arguments:
+            return run_menu(args)
         return run(args)
+    except EOFError:
+        return 0
     except LogEngineError as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         return 1

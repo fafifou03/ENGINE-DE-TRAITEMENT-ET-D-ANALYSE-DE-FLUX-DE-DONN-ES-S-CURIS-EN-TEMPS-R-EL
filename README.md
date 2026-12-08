@@ -41,7 +41,8 @@ Remarques :
 ## Utilisation
 
 ```bash
-python main.py                                # analyse le jeu de test data/*.log
+python main.py                                # ouvre le menu numéroté
+python main.py --complet                      # analyse complète du jeu fourni
 python main.py --preview 5                    # + aperçu des enregistrements
 python main.py data/serveur_web.log -t 4      # un fichier, seuil de 4 échecs
 python main.py --rules force_brute liste_noire

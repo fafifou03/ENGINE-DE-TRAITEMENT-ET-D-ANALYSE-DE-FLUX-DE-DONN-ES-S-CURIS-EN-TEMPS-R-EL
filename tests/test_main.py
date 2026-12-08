@@ -120,3 +120,41 @@ def test_main_fails_cleanly_without_readable_source(
 
     assert code == 1
     assert "aucune ligne" in capsys.readouterr().err
+
+
+def test_default_menu_can_quit_without_running_analysis(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answers = iter(["incorrect", "0"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    assert main([]) == 0
+    output = capsys.readouterr().out
+    assert "Choisissez un numéro" in output
+    assert "FLUX TRAITÉ" not in output
+
+
+def test_menu_isolates_actions_and_exports_on_request(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str]
+) -> None:
+    def select(*answers: str) -> str:
+        choices = iter(answers)
+        monkeypatch.setattr("builtins.input", lambda prompt: next(choices))
+        assert main(["--menu", "--report-dir", str(tmp_path)]) == 0
+        return capsys.readouterr().out
+
+    output = select("2", "0")
+    assert "PREMIERS ENREGISTREMENTS" in output
+    assert "ALERTES DE SÉCURITÉ" not in output
+    assert not list(tmp_path.iterdir())
+
+    output = select("7", "", "6", "0", "0")
+    assert "ALERTES DE SÉCURITÉ (4)" in output
+    assert "ALERTES DE SÉCURITÉ (6)" in output
+    assert not list(tmp_path.iterdir())
+
+    output = select("10", "0")
+    assert "RAPPORTS EXPORTÉS" in output
+    assert "FLUX TRAITÉ" not in output
+    assert (tmp_path / "rapport_securite.json").is_file()
+    assert (tmp_path / "rapport_audit.json").is_file()
